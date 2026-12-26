@@ -3,8 +3,9 @@
 Bare-bones fork of **SideInstaller by FrizzleM**
 (https://github.com/FrizzleM/SideInstaller), personal/non-commercial,
 under `LICENSE.md`. Changes: Tools/About tabs removed, Install offers
-custom IPAs only behind a 6-digit passcode (salted PBKDF2 verifier only
-in code), automatic background refresh, bundle ID com.caspar.bareinstaller.
+custom IPAs only behind a 6-digit passcode you choose at first
+setup (salted PBKDF2 verifier in the Keychain; change it in Settings;
+forgot it = delete and reinstall to set a new one), automatic background refresh, bundle ID com.caspar.bareinstaller.
 
 ## Loopback (built in)
 WireGuard app holds the NetworkExtension entitlement (free Apple ID
@@ -21,7 +22,8 @@ iOS 27+ self-pair (17.4+ with computer pairing file), Wi-Fi, Developer Mode.
    (official source only)
 3. In siboot install this IPA as custom IPA, signed with your Apple
    account; trust in Settings > General > VPN & Device Management.
-4. Open app, sign in, Loopback on, Install tab passcode, pick .ipa.
+4. Open app, sign in, Loopback on, create your Install tab passcode
+   at first setup, pick .ipa.
 
 ## Refresh
 In-app My apps > Refresh all. Shortcuts Refresh All Apps/App actions

@@ -1,102 +1,6 @@
-diff --git a/ios-app/ContentView.swift b/ios-app/ContentView.swift
---- a/ios-app/ContentView.swift
-+++ b/ios-app/ContentView.swift
-@@ -304,7 +304,7 @@
-                 // Each app with its own icon, in the menu and in the field.
-                 Menu {
-                     Picker(L("Install"), selection: Bindable(engine).installSource) {
--                        ForEach(InstallSource.allCases) { src in
-+                        ForEach([InstallSource.custom]) { src in
-                             Label {
-                                 Text(src.displayName)
-                             } icon: {
-diff --git a/ios-app/Engine.swift b/ios-app/Engine.swift
---- a/ios-app/Engine.swift
-+++ b/ios-app/Engine.swift
-@@ -273,7 +273,7 @@
-     }
-     // Which build to install (SideStore, LiveContainer + SideStore, Madeira, or
-     // an imported IPA).
--    var installSource: InstallSource = .sideStore
-+    var installSource: InstallSource = .custom
-     // Which release track to pull that build from (nightly unless picked).
-     var releaseChannel: ReleaseChannel = .nightly
-     /// The track the selected build is installed from: the picked one, or the
-diff --git a/ios-app/Info.plist b/ios-app/Info.plist
---- a/ios-app/Info.plist
-+++ b/ios-app/Info.plist
-@@ -5,6 +5,7 @@
- 	<key>BGTaskSchedulerPermittedIdentifiers</key>
- 	<array>
- 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).install.*</string>
-+		<string>com.caspar.bareinstaller.refresh</string>
- 	</array>
- 	<key>CFBundleDevelopmentRegion</key>
- 	<string>en</string>
-@@ -88,6 +89,7 @@
- 	<key>UIBackgroundModes</key>
- 	<array>
- 		<string>audio</string>
-+		<string>fetch</string>
- 		<string>location</string>
- 	</array>
- 	<key>UIFileSharingEnabled</key>
-diff --git a/ios-app/RootView.swift b/ios-app/RootView.swift
---- a/ios-app/RootView.swift
-+++ b/ios-app/RootView.swift
-@@ -85,25 +85,12 @@
-     var body: some View {
-         // `.tabItem`/`.tag` rather than iOS 18's `Tab`, to keep iOS 17.
-         TabView(selection: tabSelection) {
--            ContentView()
-+            PasscodeGateView { ContentView() }
-                 .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
-                 .tag(Page.install)
-             MyAppsView(manager: appsManager)
-                 .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
-                 .tag(Page.myApps)
--            ToolsView(pairingManager: pairingManager,
--                      certManager: certManager,
--                      locationManager: locationManager,
--                      entitlementsManager: entitlementsManager,
--                      appsManager: appsManager,
--                      sideBySideManager: sideBySideManager,
--                      sourcesManager: sourcesManager,
--                      jitManager: jitManager)
--                .tabItem { Label(L("Tools"), systemImage: "wrench.and.screwdriver") }
--                .tag(Page.tools)
--            AboutView()
--                .tabItem { Label(L("About"), systemImage: "info.circle") }
--                .tag(Page.about)
-         }
-         // A link's install or pairing file ends up on the Install tab, so its
-         // popup comes up over that.
-diff --git a/ios-app/SideInstallerApp.swift b/ios-app/SideInstallerApp.swift
---- a/ios-app/SideInstallerApp.swift
-+++ b/ios-app/SideInstallerApp.swift
-@@ -30,6 +30,8 @@
-         CrashDiagnostics.shared.start()
-         // Drawn now so the first tap already has its sound.
-         SoundEffects.prepare()
-+        AutoRefresh.register()
-+        AutoRefresh.schedule()
-     }
- 
-     var body: some Scene {
-diff --git a/project.yml b/project.yml
---- a/project.yml
-+++ b/project.yml
-@@ -37,7 +37,7 @@
-       - target: SideInstallerLiveActivity
-     settings:
-       base:
--        PRODUCT_BUNDLE_IDENTIFIER: com.frizzle.sideinstaller
-+        PRODUCT_BUNDLE_IDENTIFIER: com.caspar.bareinstaller
-         INFOPLIST_FILE: ios-app/Info.plist
-         # idevice's static lib pulls in C++ symbols (aws-lc); link libc++.
-         OTHER_LDFLAGS: "-lc++"
 diff --git a/ios-app/AutoRefresh.swift b/ios-app/AutoRefresh.swift
 new file mode 100644
+index 0000000..08286c1
 --- /dev/null
 +++ b/ios-app/AutoRefresh.swift
 @@ -0,0 +1,38 @@
@@ -138,28 +42,132 @@ new file mode 100644
 +        try? BGTaskScheduler.shared.submit(request)
 +    }
 +}
+diff --git a/ios-app/ContentView.swift b/ios-app/ContentView.swift
+index 89226f4..a6a3f85 100644
+--- a/ios-app/ContentView.swift
++++ b/ios-app/ContentView.swift
+@@ -304,7 +304,7 @@ struct ContentView: View {
+                 // Each app with its own icon, in the menu and in the field.
+                 Menu {
+                     Picker(L("Install"), selection: Bindable(engine).installSource) {
+-                        ForEach(InstallSource.allCases) { src in
++                        ForEach([InstallSource.custom]) { src in
+                             Label {
+                                 Text(src.displayName)
+                             } icon: {
+diff --git a/ios-app/Engine.swift b/ios-app/Engine.swift
+index 79fd00c..bd01f4e 100644
+--- a/ios-app/Engine.swift
++++ b/ios-app/Engine.swift
+@@ -273,7 +273,7 @@ final class Engine {
+     }
+     // Which build to install (SideStore, LiveContainer + SideStore, Madeira, or
+     // an imported IPA).
+-    var installSource: InstallSource = .sideStore
++    var installSource: InstallSource = .custom
+     // Which release track to pull that build from (nightly unless picked).
+     var releaseChannel: ReleaseChannel = .nightly
+     /// The track the selected build is installed from: the picked one, or the
+diff --git a/ios-app/Info.plist b/ios-app/Info.plist
+index c1e0da0..c162da1 100644
+--- a/ios-app/Info.plist
++++ b/ios-app/Info.plist
+@@ -5,6 +5,7 @@
+ 	<key>BGTaskSchedulerPermittedIdentifiers</key>
+ 	<array>
+ 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).install.*</string>
++		<string>com.caspar.bareinstaller.refresh</string>
+ 	</array>
+ 	<key>CFBundleDevelopmentRegion</key>
+ 	<string>en</string>
+@@ -88,6 +89,7 @@
+ 	<key>UIBackgroundModes</key>
+ 	<array>
+ 		<string>audio</string>
++		<string>fetch</string>
+ 		<string>location</string>
+ 	</array>
+ 	<key>UIFileSharingEnabled</key>
 diff --git a/ios-app/PasscodeGate.swift b/ios-app/PasscodeGate.swift
 new file mode 100644
+index 0000000..1bad068
 --- /dev/null
 +++ b/ios-app/PasscodeGate.swift
-@@ -0,0 +1,172 @@
+@@ -0,0 +1,366 @@
 +import SwiftUI
 +import CryptoKit
 +import CommonCrypto
++import Security
 +
-+/// Install passcode gate. Only a salted PBKDF2-HMAC-SHA256 verifier is
-+/// stored here — never the passcode itself. Note honestly: a 6-digit
-+/// code has only 1,000,000 possibilities, so anyone with the IPA could
-+/// brute-force the verifier offline; this stops casual use of the
-+/// installed app, it is not strong secrecy.
++/// Install passcode, chosen by the user at first setup. Only a salted
++/// PBKDF2-HMAC-SHA256 verifier is kept, in the Keychain — never the
++/// passcode itself, and nothing is baked into the app. Note honestly:
++/// a 6-digit code has only 1,000,000 possibilities, so this stops
++/// casual use of the installed app, it is not strong secrecy.
++/// Forgot it? Delete and reinstall the app: setup runs again (the
++/// configured flag lives in app data, which reinstall clears).
 +enum InstallPasscode {
-+    private static let saltHex = "efa86873babbe1a62d18011db29b21bb"
-+    private static let verifierHex =
-+        "41fd06f94a6f8cd7acdf26c2570cf42c355e25bc174e76833307c1bc8fb1802f"
 +    private static let iterations = 120_000
++    private static let account = "install-passcode"
++    private static let configuredKey = "installPasscodeConfigured"
++
++    private struct Record: Codable {
++        var saltHex: String
++        var verifierHex: String
++        var iterations: Int
++    }
++
++    static var isSet: Bool {
++        UserDefaults.standard.bool(forKey: configuredKey) && load() != nil
++    }
++
++    /// Stores a fresh salted verifier for `code` in the Keychain.
++    @discardableResult
++    static func set(_ code: String) -> Bool {
++        let salt = Data((0..<16).map { _ in UInt8.random(in: 0...255) })
++        let record = Record(saltHex: salt.hexString,
++                            verifierHex: derive(code, salt: salt,
++                                                iterations: iterations).hexString,
++                            iterations: iterations)
++        guard let data = try? JSONEncoder().encode(record) else { return false }
++        let query: [String: Any] = [
++            kSecClass as String: kSecClassGenericPassword,
++            kSecAttrAccount as String: account,
++        ]
++        SecItemDelete(query as CFDictionary)
++        var add = query
++        add[kSecValueData as String] = data
++        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
++        guard SecItemAdd(add as CFDictionary, nil) == errSecSuccess else { return false }
++        UserDefaults.standard.set(true, forKey: configuredKey)
++        return true
++    }
 +
 +    static func matches(_ code: String) -> Bool {
-+        let salt = Data(hexString: saltHex)
++        guard let record = load() else { return false }
++        let derived = derive(code, salt: Data(hexString: record.saltHex),
++                             iterations: record.iterations)
++        let expected = Data(hexString: record.verifierHex)
++        guard derived.count == expected.count else { return false }
++        var diff: UInt8 = 0
++        for i in 0..<derived.count { diff |= derived[i] ^ expected[i] }
++        return diff == 0
++    }
++
++    private static func load() -> Record? {
++        let query: [String: Any] = [
++            kSecClass as String: kSecClassGenericPassword,
++            kSecAttrAccount as String: account,
++            kSecReturnData as String: true,
++            kSecMatchLimit as String: kSecMatchLimitOne,
++        ]
++        var item: CFTypeRef?
++        guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess,
++              let data = item as? Data else { return nil }
++        return try? JSONDecoder().decode(Record.self, from: data)
++    }
++
++    private static func derive(_ code: String, salt: Data, iterations: Int) -> Data {
 +        var derived = Data(count: 32)
 +        let password = Array(code.utf8)
 +        _ = derived.withUnsafeMutableBytes { out in
@@ -172,11 +180,7 @@ new file mode 100644
 +                    out.baseAddress?.assumingMemoryBound(to: UInt8.self), 32)
 +            }
 +        }
-+        let expected = Data(hexString: verifierHex)
-+        guard derived.count == expected.count else { return false }
-+        var diff: UInt8 = 0
-+        for i in 0..<derived.count { diff |= derived[i] ^ expected[i] }
-+        return diff == 0
++        return derived
 +    }
 +}
 +
@@ -191,52 +195,61 @@ new file mode 100644
 +        }
 +        self = data
 +    }
++    var hexString: String { map { String(format: "%02x", $0) }.joined() }
 +}
 +
-+/// iPhone-style passcode entry, whole screen Liquid Glass (iOS 26
-+/// glassEffect where available, material fallback below).
-+struct PasscodeGateView<Content: View>: View {
-+    @ViewBuilder var content: () -> Content
-+    @State private var unlocked = false
++/// One passcode entry screen (create / confirm / unlock / change steps
++/// all reuse it). Calls `onComplete` with the 6 digits entered; the
++/// caller decides whether they were right and can shake via `shake`.
++struct PasscodeEntryView: View {
++    var title: String
++    var subtitle: String? = nil
++    @Binding var shake: Int
++    var lockedUntil: Date? = nil
++    var cancelTitle: String = "Cancel"
++    var onCancel: () -> Void
++    var onComplete: (String) -> Void
++
 +    @State private var entry = ""
-+    @State private var shake = 0
-+    @State private var failures = 0
-+    @State private var lockedUntil: Date?
 +
 +    var body: some View {
-+        if unlocked {
-+            content()
-+        } else {
-+            ZStack {
-+                LinearGradient(colors: [.blue.opacity(0.55), .purple.opacity(0.45), .black],
-+                               startPoint: .topLeading, endPoint: .bottomTrailing)
-+                    .ignoresSafeArea()
-+                VStack(spacing: 28) {
-+                    Spacer()
-+                    Text("Enter Passcode")
++        ZStack {
++            LinearGradient(colors: [.blue.opacity(0.55), .purple.opacity(0.45), .black],
++                           startPoint: .topLeading, endPoint: .bottomTrailing)
++                .ignoresSafeArea()
++            VStack(spacing: 28) {
++                Spacer()
++                VStack(spacing: 8) {
++                    Text(title)
 +                        .font(.title3.weight(.semibold)).foregroundStyle(.white)
-+                    HStack(spacing: 18) {
-+                        ForEach(0..<6, id: \.self) { i in
-+                            Circle()
-+                                .strokeBorder(.white, lineWidth: 1.5)
-+                                .background(Circle().fill(i < entry.count ? .white : .clear))
-+                                .frame(width: 13, height: 13)
-+                        }
-+                    }
-+                    .modifier(ShakeEffect(animatableData: CGFloat(shake)))
-+                    keypad
-+                    if let lockedUntil, lockedUntil > Date() {
-+                        Text("Try again in \(Int(lockedUntil.timeIntervalSinceNow) + 1)s")
++                    if let subtitle {
++                        Text(subtitle)
 +                            .font(.footnote).foregroundStyle(.white.opacity(0.8))
++                            .multilineTextAlignment(.center)
 +                    }
-+                    Spacer()
-+                    Button("Cancel") { entry = "" }
-+                        .foregroundStyle(.white).padding(.bottom, 12)
 +                }
-+                .padding()
-+                .glassScreen()
++                HStack(spacing: 18) {
++                    ForEach(0..<6, id: \.self) { i in
++                        Circle()
++                            .strokeBorder(.white, lineWidth: 1.5)
++                            .background(Circle().fill(i < entry.count ? .white : .clear))
++                            .frame(width: 13, height: 13)
++                    }
++                }
++                .modifier(ShakeEffect(animatableData: CGFloat(shake)))
++                keypad
++                if let lockedUntil, lockedUntil > Date() {
++                    Text("Try again in \(Int(lockedUntil.timeIntervalSinceNow) + 1)s")
++                        .font(.footnote).foregroundStyle(.white.opacity(0.8))
++                }
++                Spacer()
++                Button(cancelTitle) { entry = ""; onCancel() }
++                    .foregroundStyle(.white).padding(.bottom, 12)
 +            }
++            .padding()
++            .glassScreen()
 +        }
++        .onChange(of: shake) { _, _ in entry = "" }
 +    }
 +
 +    private var keypad: some View {
@@ -276,15 +289,147 @@ new file mode 100644
 +        guard entry.count < 6 else { return }
 +        entry += key
 +        guard entry.count == 6 else { return }
-+        if InstallPasscode.matches(entry) {
-+            withAnimation(.smooth) { unlocked = true }
++        let code = entry
++        entry = ""
++        onComplete(code)
++    }
++}
++
++/// The install gate. First run: choose a 6-digit passcode and confirm
++/// it, then straight in. Later runs: enter it to unlock.
++struct PasscodeGateView<Content: View>: View {
++    @ViewBuilder var content: () -> Content
++    @State private var unlocked = false
++    @State private var shake = 0
++    @State private var failures = 0
++    @State private var lockedUntil: Date?
++    /// The first entry during setup, waiting for its confirmation.
++    @State private var pendingSetup: String?
++    @State private var setupNote: String?
++
++    var body: some View {
++        if unlocked {
++            content()
++        } else if !InstallPasscode.isSet {
++            if let pendingSetup {
++                PasscodeEntryView(title: "Confirm Passcode",
++                                  subtitle: setupNote,
++                                  shake: $shake,
++                                  onCancel: { self.pendingSetup = nil }) { code in
++                    if code == pendingSetup {
++                        if InstallPasscode.set(code) {
++                            withAnimation(.smooth) { unlocked = true }
++                        } else {
++                            setupNote = "Couldn't save it. Try again."
++                            self.pendingSetup = nil
++                        }
++                    } else {
++                        withAnimation(.default) { shake += 1 }
++                        setupNote = "Those didn't match. Choose again."
++                        self.pendingSetup = nil
++                    }
++                }
++            } else {
++                PasscodeEntryView(title: "Create Passcode",
++                                  subtitle: setupNote ?? "Choose a 6-digit passcode. You'll need it to install apps.",
++                                  shake: $shake,
++                                  onCancel: {}) { code in
++                    setupNote = nil
++                    pendingSetup = code
++                }
++            }
 +        } else {
-+            failures += 1
-+            withAnimation(.default) { shake += 1 }
-+            entry = ""
-+            if failures >= 5 {
-+                lockedUntil = Date().addingTimeInterval(60)
-+                failures = 0
++            PasscodeEntryView(title: "Enter Passcode",
++                              subtitle: "Forgot it? Delete and reinstall the app to set a new one.",
++                              shake: $shake,
++                              lockedUntil: lockedUntil,
++                              onCancel: {}) { code in
++                if InstallPasscode.matches(code) {
++                    withAnimation(.smooth) { unlocked = true }
++                } else {
++                    failures += 1
++                    withAnimation(.default) { shake += 1 }
++                    if failures >= 5 {
++                        lockedUntil = Date().addingTimeInterval(60)
++                        failures = 0
++                    }
++                }
++            }
++        }
++    }
++}
++
++/// Settings section: change the install passcode (current one first).
++struct PasscodeSettingsSection: View {
++    @State private var showChange = false
++
++    var body: some View {
++        Section {
++            Button {
++                showChange = true
++            } label: {
++                Label("Change install passcode", systemImage: "lock")
++            }
++        } header: {
++            Text("Install Passcode")
++        } footer: {
++            Text("Asked before installing. Forgot it? Delete and reinstall the app to set a new one.")
++        }
++        .sheet(isPresented: $showChange) { ChangePasscodeView() }
++    }
++}
++
++/// Current passcode, then new, then confirm. Same glass keypad.
++private struct ChangePasscodeView: View {
++    @Environment(\.dismiss) private var dismiss
++    @State private var shake = 0
++    @State private var failures = 0
++    @State private var lockedUntil: Date?
++    @State private var step = 0  // 0 current, 1 new, 2 confirm
++    @State private var pendingNew: String?
++    @State private var note: String?
++
++    var body: some View {
++        switch step {
++        case 0:
++            PasscodeEntryView(title: "Enter Current Passcode",
++                              subtitle: note,
++                              shake: $shake,
++                              lockedUntil: lockedUntil,
++                              onCancel: { dismiss() }) { code in
++                if InstallPasscode.matches(code) {
++                    note = nil
++                    step = 1
++                } else {
++                    failures += 1
++                    withAnimation(.default) { shake += 1 }
++                    if failures >= 5 {
++                        lockedUntil = Date().addingTimeInterval(60)
++                        failures = 0
++                    }
++                }
++            }
++        case 1:
++            PasscodeEntryView(title: "Create New Passcode",
++                              subtitle: note,
++                              shake: $shake,
++                              onCancel: { dismiss() }) { code in
++                note = nil
++                pendingNew = code
++                step = 2
++            }
++        default:
++            PasscodeEntryView(title: "Confirm New Passcode",
++                              shake: $shake,
++                              onCancel: { dismiss() }) { code in
++                if code == pendingNew, InstallPasscode.set(code) {
++                    dismiss()
++                } else {
++                    withAnimation(.default) { shake += 1 }
++                    note = "Those didn't match. Choose again."
++                    pendingNew = nil
++                    step = 1
++                }
 +            }
 +        }
 +    }
@@ -315,3 +460,72 @@ new file mode 100644
 +        }
 +    }
 +}
+diff --git a/ios-app/RootView.swift b/ios-app/RootView.swift
+index 9308b16..5d067c3 100644
+--- a/ios-app/RootView.swift
++++ b/ios-app/RootView.swift
+@@ -85,25 +85,12 @@ struct RootView: View {
+     var body: some View {
+         // `.tabItem`/`.tag` rather than iOS 18's `Tab`, to keep iOS 17.
+         TabView(selection: tabSelection) {
+-            ContentView()
++            PasscodeGateView { ContentView() }
+                 .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
+                 .tag(Page.install)
+             MyAppsView(manager: appsManager)
+                 .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
+                 .tag(Page.myApps)
+-            ToolsView(pairingManager: pairingManager,
+-                      certManager: certManager,
+-                      locationManager: locationManager,
+-                      entitlementsManager: entitlementsManager,
+-                      appsManager: appsManager,
+-                      sideBySideManager: sideBySideManager,
+-                      sourcesManager: sourcesManager,
+-                      jitManager: jitManager)
+-                .tabItem { Label(L("Tools"), systemImage: "wrench.and.screwdriver") }
+-                .tag(Page.tools)
+-            AboutView()
+-                .tabItem { Label(L("About"), systemImage: "info.circle") }
+-                .tag(Page.about)
+         }
+         // A link's install or pairing file ends up on the Install tab, so its
+         // popup comes up over that.
+diff --git a/ios-app/SettingsView.swift b/ios-app/SettingsView.swift
+index 3125aaa..dc01f79 100644
+--- a/ios-app/SettingsView.swift
++++ b/ios-app/SettingsView.swift
+@@ -53,6 +53,7 @@ struct SettingsView: View {
+         NavigationStack {
+             Form {
+                 accountSection
++                PasscodeSettingsSection()
+                 SigningSection()
+                 languageSection
+                 ColorSections()
+diff --git a/ios-app/SideInstallerApp.swift b/ios-app/SideInstallerApp.swift
+index 2ae5e60..b193a58 100644
+--- a/ios-app/SideInstallerApp.swift
++++ b/ios-app/SideInstallerApp.swift
+@@ -30,6 +30,8 @@ struct SideInstallerApp: App {
+         CrashDiagnostics.shared.start()
+         // Drawn now so the first tap already has its sound.
+         SoundEffects.prepare()
++        AutoRefresh.register()
++        AutoRefresh.schedule()
+     }
+ 
+     var body: some Scene {
+diff --git a/project.yml b/project.yml
+index b9aafab..d1baf99 100644
+--- a/project.yml
++++ b/project.yml
+@@ -37,7 +37,7 @@ targets:
+       - target: SideInstallerLiveActivity
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: com.frizzle.sideinstaller
++        PRODUCT_BUNDLE_IDENTIFIER: com.caspar.bareinstaller
+         INFOPLIST_FILE: ios-app/Info.plist
+         # idevice's static lib pulls in C++ symbols (aws-lc); link libc++.
+         OTHER_LDFLAGS: "-lc++"

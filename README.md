@@ -13,6 +13,6 @@ builds the unsigned IPA with upstream `scripts/build-ipa.sh`
 `BareInstaller-unsigned-ipa` artifact.
 
 Changes in the patch: Tools/About tabs removed, Install offers
-custom IPAs only behind a 6-digit passcode (salted PBKDF2 verifier
-only in code), automatic background refresh. See `BARE.md` for
+custom IPAs only behind a 6-digit passcode chosen at first setup
+(salted PBKDF2 verifier in the Keychain), automatic background refresh. See `BARE.md` for
 loopback, siboot install and refresh details.
