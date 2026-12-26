@@ -517,7 +517,7 @@ index 2ae5e60..b193a58 100644
  
      var body: some Scene {
 diff --git a/project.yml b/project.yml
-index b9aafab..d1baf99 100644
+index b9aafab..0aab623 100644
 --- a/project.yml
 +++ b/project.yml
 @@ -37,7 +37,7 @@ targets:
@@ -529,3 +529,12 @@ index b9aafab..d1baf99 100644
          INFOPLIST_FILE: ios-app/Info.plist
          # idevice's static lib pulls in C++ symbols (aws-lc); link libc++.
          OTHER_LDFLAGS: "-lc++"
+@@ -81,7 +81,7 @@ targets:
+       base:
+         # Has to stay the app's identifier plus a suffix, or iOS refuses to
+         # install the app. Change both together.
+-        PRODUCT_BUNDLE_IDENTIFIER: com.frizzle.sideinstaller.LiveActivity
++        PRODUCT_BUNDLE_IDENTIFIER: com.caspar.bareinstaller.LiveActivity
+         INFOPLIST_FILE: ios-live-activity/Info.plist
+         GENERATE_INFOPLIST_FILE: NO
+         SKIP_INSTALL: YES
