@@ -1,0 +1,53 @@
+name: iOS unsigned IPA
+on:
+  workflow_dispatch:
+  push:
+    paths: ["bare-installer.patch", ".github/workflows/ios-ipa.yml"]
+permissions:
+  contents: read
+env:
+  XCODE_VERSION: "27.1"
+  HOMEBREW_NO_AUTO_UPDATE: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+  UPSTREAM_COMMIT: 936de49876f3c17a5561deb006b87acf18dbfb85
+jobs:
+  build-ipa:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clone upstream SideInstaller at pinned commit
+        run: |
+          git clone https://github.com/FrizzleM/SideInstaller upstream
+          cd upstream && git checkout "$UPSTREAM_COMMIT"
+      - name: Apply BareInstaller patch
+        run: cd upstream && git apply ../bare-installer.patch
+      - name: Select Xcode
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=""
+          for candidate in "/Applications/Xcode_${XCODE_VERSION}.app" /Applications/Xcode_"${XCODE_VERSION}"_*.app; do
+            if [[ -d "$candidate" ]]; then app="$candidate"; break; fi
+          done
+          if [[ -z "$app" ]]; then
+            app="$(xcode-select -p)"; app="${app%/Contents/Developer}"
+            echo "::warning::Xcode $XCODE_VERSION isn't on this runner; building with $app"
+            ls -d /Applications/Xcode*.app
+          fi
+          echo "DEVELOPER_DIR=$app/Contents/Developer" >> "$GITHUB_ENV"
+          DEVELOPER_DIR="$app/Contents/Developer" xcodebuild -version
+      - name: Install build tools
+        run: |
+          command -v xcodegen >/dev/null || brew install xcodegen
+          rustup target add aarch64-apple-ios
+      - name: Build unsigned IPA
+        working-directory: upstream
+        env:
+          BUNDLE_ID: com.caspar.bareinstaller
+          OUTPUT: build/BareInstaller.ipa
+        run: bash scripts/build-ipa.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BareInstaller-unsigned-ipa
+          path: upstream/build/BareInstaller.ipa
