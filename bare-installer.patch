@@ -1,0 +1,317 @@
+diff --git a/ios-app/ContentView.swift b/ios-app/ContentView.swift
+--- a/ios-app/ContentView.swift
++++ b/ios-app/ContentView.swift
+@@ -304,7 +304,7 @@
+                 // Each app with its own icon, in the menu and in the field.
+                 Menu {
+                     Picker(L("Install"), selection: Bindable(engine).installSource) {
+-                        ForEach(InstallSource.allCases) { src in
++                        ForEach([InstallSource.custom]) { src in
+                             Label {
+                                 Text(src.displayName)
+                             } icon: {
+diff --git a/ios-app/Engine.swift b/ios-app/Engine.swift
+--- a/ios-app/Engine.swift
++++ b/ios-app/Engine.swift
+@@ -273,7 +273,7 @@
+     }
+     // Which build to install (SideStore, LiveContainer + SideStore, Madeira, or
+     // an imported IPA).
+-    var installSource: InstallSource = .sideStore
++    var installSource: InstallSource = .custom
+     // Which release track to pull that build from (nightly unless picked).
+     var releaseChannel: ReleaseChannel = .nightly
+     /// The track the selected build is installed from: the picked one, or the
+diff --git a/ios-app/Info.plist b/ios-app/Info.plist
+--- a/ios-app/Info.plist
++++ b/ios-app/Info.plist
+@@ -5,6 +5,7 @@
+ 	<key>BGTaskSchedulerPermittedIdentifiers</key>
+ 	<array>
+ 		<string>$(PRODUCT_BUNDLE_IDENTIFIER).install.*</string>
++		<string>com.caspar.bareinstaller.refresh</string>
+ 	</array>
+ 	<key>CFBundleDevelopmentRegion</key>
+ 	<string>en</string>
+@@ -88,6 +89,7 @@
+ 	<key>UIBackgroundModes</key>
+ 	<array>
+ 		<string>audio</string>
++		<string>fetch</string>
+ 		<string>location</string>
+ 	</array>
+ 	<key>UIFileSharingEnabled</key>
+diff --git a/ios-app/RootView.swift b/ios-app/RootView.swift
+--- a/ios-app/RootView.swift
++++ b/ios-app/RootView.swift
+@@ -85,25 +85,12 @@
+     var body: some View {
+         // `.tabItem`/`.tag` rather than iOS 18's `Tab`, to keep iOS 17.
+         TabView(selection: tabSelection) {
+-            ContentView()
++            PasscodeGateView { ContentView() }
+                 .tabItem { Label(L("Install"), systemImage: "square.and.arrow.down") }
+                 .tag(Page.install)
+             MyAppsView(manager: appsManager)
+                 .tabItem { Label(L("My apps"), systemImage: "square.grid.2x2") }
+                 .tag(Page.myApps)
+-            ToolsView(pairingManager: pairingManager,
+-                      certManager: certManager,
+-                      locationManager: locationManager,
+-                      entitlementsManager: entitlementsManager,
+-                      appsManager: appsManager,
+-                      sideBySideManager: sideBySideManager,
+-                      sourcesManager: sourcesManager,
+-                      jitManager: jitManager)
+-                .tabItem { Label(L("Tools"), systemImage: "wrench.and.screwdriver") }
+-                .tag(Page.tools)
+-            AboutView()
+-                .tabItem { Label(L("About"), systemImage: "info.circle") }
+-                .tag(Page.about)
+         }
+         // A link's install or pairing file ends up on the Install tab, so its
+         // popup comes up over that.
+diff --git a/ios-app/SideInstallerApp.swift b/ios-app/SideInstallerApp.swift
+--- a/ios-app/SideInstallerApp.swift
++++ b/ios-app/SideInstallerApp.swift
+@@ -30,6 +30,8 @@
+         CrashDiagnostics.shared.start()
+         // Drawn now so the first tap already has its sound.
+         SoundEffects.prepare()
++        AutoRefresh.register()
++        AutoRefresh.schedule()
+     }
+ 
+     var body: some Scene {
+diff --git a/project.yml b/project.yml
+--- a/project.yml
++++ b/project.yml
+@@ -37,7 +37,7 @@
+       - target: SideInstallerLiveActivity
+     settings:
+       base:
+-        PRODUCT_BUNDLE_IDENTIFIER: com.frizzle.sideinstaller
++        PRODUCT_BUNDLE_IDENTIFIER: com.caspar.bareinstaller
+         INFOPLIST_FILE: ios-app/Info.plist
+         # idevice's static lib pulls in C++ symbols (aws-lc); link libc++.
+         OTHER_LDFLAGS: "-lc++"
+diff --git a/ios-app/AutoRefresh.swift b/ios-app/AutoRefresh.swift
+new file mode 100644
+--- /dev/null
++++ b/ios-app/AutoRefresh.swift
+@@ -0,0 +1,38 @@
++import Foundation
++import BackgroundTasks
++
++/// Automatic refresh. Honest iOS limits: BGAppRefreshTask timing is
++/// entirely iOS's choice (often overnight on Wi-Fi + charger, sometimes
++/// not at all), each run gets a short budget, and refresh still needs
++/// Wi-Fi with Loopback on in WireGuard (this app answering it) unless
++/// the pairing file connects without it. So this is best-effort —
++/// the reliable paths are Refresh all in-app and the Shortcuts
++/// "Refresh All Apps" action in a personal automation.
++enum AutoRefresh {
++    static let identifier = "com.caspar.bareinstaller.refresh"
++
++    static func register() {
++        BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier,
++                                        using: nil) { task in
++            guard let task = task as? BGAppRefreshTask else {
++                task.setTaskCompleted(success: false); return
++            }
++            schedule()
++            let work = Task { @MainActor in
++                do {
++                    _ = try await SideloadedAppsManager.shared.refreshForShortcut()
++                    task.setTaskCompleted(success: true)
++                } catch {
++                    task.setTaskCompleted(success: false)
++                }
++            }
++            task.expirationHandler = { work.cancel() }
++        }
++    }
++
++    static func schedule() {
++        let request = BGAppRefreshTaskRequest(identifier: identifier)
++        request.earliestBeginDate = Date(timeIntervalSinceNow: 6 * 3600)
++        try? BGTaskScheduler.shared.submit(request)
++    }
++}
+diff --git a/ios-app/PasscodeGate.swift b/ios-app/PasscodeGate.swift
+new file mode 100644
+--- /dev/null
++++ b/ios-app/PasscodeGate.swift
+@@ -0,0 +1,172 @@
++import SwiftUI
++import CryptoKit
++import CommonCrypto
++
++/// Install passcode gate. Only a salted PBKDF2-HMAC-SHA256 verifier is
++/// stored here — never the passcode itself. Note honestly: a 6-digit
++/// code has only 1,000,000 possibilities, so anyone with the IPA could
++/// brute-force the verifier offline; this stops casual use of the
++/// installed app, it is not strong secrecy.
++enum InstallPasscode {
++    private static let saltHex = "efa86873babbe1a62d18011db29b21bb"
++    private static let verifierHex =
++        "41fd06f94a6f8cd7acdf26c2570cf42c355e25bc174e76833307c1bc8fb1802f"
++    private static let iterations = 120_000
++
++    static func matches(_ code: String) -> Bool {
++        let salt = Data(hexString: saltHex)
++        var derived = Data(count: 32)
++        let password = Array(code.utf8)
++        _ = derived.withUnsafeMutableBytes { out in
++            salt.withUnsafeBytes { saltBytes in
++                CCKeyDerivationPBKDF(
++                    CCPBKDFAlgorithm(kCCPBKDF2), password, password.count,
++                    saltBytes.baseAddress?.assumingMemoryBound(to: UInt8.self),
++                    salt.count, CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
++                    UInt32(iterations),
++                    out.baseAddress?.assumingMemoryBound(to: UInt8.self), 32)
++            }
++        }
++        let expected = Data(hexString: verifierHex)
++        guard derived.count == expected.count else { return false }
++        var diff: UInt8 = 0
++        for i in 0..<derived.count { diff |= derived[i] ^ expected[i] }
++        return diff == 0
++    }
++}
++
++private extension Data {
++    init(hexString: String) {
++        var data = Data()
++        var index = hexString.startIndex
++        while index < hexString.endIndex {
++            let next = hexString.index(index, offsetBy: 2)
++            data.append(UInt8(hexString[index..<next], radix: 16) ?? 0)
++            index = next
++        }
++        self = data
++    }
++}
++
++/// iPhone-style passcode entry, whole screen Liquid Glass (iOS 26
++/// glassEffect where available, material fallback below).
++struct PasscodeGateView<Content: View>: View {
++    @ViewBuilder var content: () -> Content
++    @State private var unlocked = false
++    @State private var entry = ""
++    @State private var shake = 0
++    @State private var failures = 0
++    @State private var lockedUntil: Date?
++
++    var body: some View {
++        if unlocked {
++            content()
++        } else {
++            ZStack {
++                LinearGradient(colors: [.blue.opacity(0.55), .purple.opacity(0.45), .black],
++                               startPoint: .topLeading, endPoint: .bottomTrailing)
++                    .ignoresSafeArea()
++                VStack(spacing: 28) {
++                    Spacer()
++                    Text("Enter Passcode")
++                        .font(.title3.weight(.semibold)).foregroundStyle(.white)
++                    HStack(spacing: 18) {
++                        ForEach(0..<6, id: \.self) { i in
++                            Circle()
++                                .strokeBorder(.white, lineWidth: 1.5)
++                                .background(Circle().fill(i < entry.count ? .white : .clear))
++                                .frame(width: 13, height: 13)
++                        }
++                    }
++                    .modifier(ShakeEffect(animatableData: CGFloat(shake)))
++                    keypad
++                    if let lockedUntil, lockedUntil > Date() {
++                        Text("Try again in \(Int(lockedUntil.timeIntervalSinceNow) + 1)s")
++                            .font(.footnote).foregroundStyle(.white.opacity(0.8))
++                    }
++                    Spacer()
++                    Button("Cancel") { entry = "" }
++                        .foregroundStyle(.white).padding(.bottom, 12)
++                }
++                .padding()
++                .glassScreen()
++            }
++        }
++    }
++
++    private var keypad: some View {
++        let rows: [[String]] = [["1","2","3"],["4","5","6"],["7","8","9"],["","0","⌫"]]
++        let letters = ["1":"","2":"ABC","3":"DEF","4":"GHI","5":"JKL","6":"MNO",
++                       "7":"PQRS","8":"TUV","9":"WXYZ","0":""]
++        return VStack(spacing: 18) {
++            ForEach(rows, id: \.self) { row in
++                HStack(spacing: 24) {
++                    ForEach(row, id: \.self) { key in
++                        if key.isEmpty {
++                            Color.clear.frame(width: 76, height: 76)
++                        } else {
++                            Button { tap(key) } label: {
++                                VStack(spacing: 0) {
++                                    Text(key).font(.system(size: key == "⌫" ? 26 : 34, weight: .regular))
++                                    if let sub = letters[key], !sub.isEmpty {
++                                        Text(sub).font(.system(size: 10, weight: .semibold))
++                                            .tracking(2)
++                                    }
++                                }
++                                .foregroundStyle(.white)
++                                .frame(width: 76, height: 76)
++                                .glassCircle()
++                            }
++                            .buttonStyle(.plain)
++                        }
++                    }
++                }
++            }
++        }
++    }
++
++    private func tap(_ key: String) {
++        if let lockedUntil, lockedUntil > Date() { return }
++        if key == "⌫" { if !entry.isEmpty { entry.removeLast() }; return }
++        guard entry.count < 6 else { return }
++        entry += key
++        guard entry.count == 6 else { return }
++        if InstallPasscode.matches(entry) {
++            withAnimation(.smooth) { unlocked = true }
++        } else {
++            failures += 1
++            withAnimation(.default) { shake += 1 }
++            entry = ""
++            if failures >= 5 {
++                lockedUntil = Date().addingTimeInterval(60)
++                failures = 0
++            }
++        }
++    }
++}
++
++private struct ShakeEffect: GeometryEffect {
++    var animatableData: CGFloat
++    func effectValue(size: CGSize) -> ProjectionTransform {
++        ProjectionTransform(CGAffineTransform(
++            translationX: 10 * sin(animatableData * .pi * 4), y: 0))
++    }
++}
++
++private extension View {
++    @ViewBuilder func glassCircle() -> some View {
++        if #available(iOS 26.0, *) {
++            self.glassEffect(.regular.interactive(), in: .circle)
++        } else {
++            self.background(.ultraThinMaterial, in: Circle())
++                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
++        }
++    }
++    @ViewBuilder func glassScreen() -> some View {
++        if #available(iOS 26.0, *) {
++            self.glassEffect(.regular, in: .rect(cornerRadius: 0))
++        } else {
++            self.background(.ultraThinMaterial)
++        }
++    }
++}
