@@ -45,6 +45,10 @@ jobs:
             sips -z "$2" "$2" "$icon" --out "$dest/$1" >/dev/null
           done
           ls -l "$dest"
+          bear="upstream/ios-app/Assets.xcassets/BearLogo.imageset"
+          mkdir -p "$bear"
+          sips -z 512 512 "$icon" --out "$bear/BearLogo.png" >/dev/null
+          ls -l "$bear"
       - name: Select Xcode
         shell: bash
         run: |
