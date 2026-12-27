@@ -2157,7 +2157,7 @@ index 67771fd..1fc48bd 100644
 +        "打开你自己的 VPN，然后打开 BareInstaller 并轻点“继续”。",
  ]
 diff --git a/ios-app/ContentView.swift b/ios-app/ContentView.swift
-index 89226f4..a5f702f 100644
+index 89226f4..87051b6 100644
 --- a/ios-app/ContentView.swift
 +++ b/ios-app/ContentView.swift
 @@ -5,13 +5,10 @@ import UniformTypeIdentifiers
@@ -2174,7 +2174,14 @@ index 89226f4..a5f702f 100644
      @State private var showImporter = false
      /// True while the pairing-file picker is up.
      @State private var showPairingImporter = false
-@@ -36,11 +33,8 @@ struct ContentView: View {
+@@ -30,17 +27,15 @@ struct ContentView: View {
+     /// Text in the IPA download-link field.
+     @State private var ipaLink = ""
+     @FocusState private var linkFieldFocused: Bool
++    @State private var showInstallPasscode = false
+ 
+     var body: some View {
+         NavigationStack {
              ScrollView {
                  VStack(spacing: 16) {
                      header.cascadeItem(0)
@@ -2187,7 +2194,7 @@ index 89226f4..a5f702f 100644
                      // paid certificate imported to sign it with for longer.
                      if !engine.isRunning, let expiry = SelfResign.freeSignatureExpiry,
                         let certificate = engine.selfResignCertificate {
-@@ -87,12 +81,10 @@ struct ContentView: View {
+@@ -87,12 +82,10 @@ struct ContentView: View {
                      }
                      // Guides, the pairing code, errors and success show as
                      // `InstallPopup`, which `RootView` lays over the app.
@@ -2200,15 +2207,18 @@ index 89226f4..a5f702f 100644
                  .animation(.smooth(duration: 0.35), value: engine.reach)
                  // The surface's change of shape, and what it pushes along.
                  .animation(.smooth(duration: 0.45), value: showProgress)
-@@ -106,7 +98,6 @@ struct ContentView: View {
+@@ -106,7 +99,9 @@ struct ContentView: View {
              .background(AppBackground())
              .toolbar { settingsToolbarItem(isPresented: $showSettings) }
              .sheet(isPresented: $showSettings) { SettingsView() }
 -            .sheet(isPresented: $showReleaseNotes) { ReleaseNotesView() }
++            .sheet(isPresented: $showInstallPasscode) {
++                InstallPasscodeView { engine.runOneClick(customize: true) }
++            }
              .sheet(isPresented: $showImporter) {
                  FileImporterRepresentableView(allowedContentTypes: [.ipa]) { urls in
                      guard let url = urls.first else { return }   // empty means cancelled
-@@ -171,7 +162,7 @@ struct ContentView: View {
+@@ -171,7 +166,7 @@ struct ContentView: View {
      // MARK: Header
  
      private var header: some View {
@@ -2217,7 +2227,7 @@ index 89226f4..a5f702f 100644
              statusDot
                  .transition(.opacity)
                  .id(statusDotID)
-@@ -204,97 +195,6 @@ struct ContentView: View {
+@@ -204,97 +199,6 @@ struct ContentView: View {
          }
      }
  
@@ -2315,7 +2325,7 @@ index 89226f4..a5f702f 100644
      // MARK: App picker
  
      private var appCard: some View {
-@@ -304,7 +204,7 @@ struct ContentView: View {
+@@ -304,7 +208,7 @@ struct ContentView: View {
                  // Each app with its own icon, in the menu and in the field.
                  Menu {
                      Picker(L("Install"), selection: Bindable(engine).installSource) {
@@ -2324,7 +2334,7 @@ index 89226f4..a5f702f 100644
                              Label {
                                  Text(src.displayName)
                              } icon: {
-@@ -383,11 +283,11 @@ struct ContentView: View {
+@@ -383,11 +287,11 @@ struct ContentView: View {
          .animation(.smooth(duration: 0.25), value: engine.customIPABuild)
      }
  
@@ -2338,7 +2348,20 @@ index 89226f4..a5f702f 100644
                 build.displayName))
              .font(.footnote)
              .foregroundStyle(.secondary)
-@@ -619,7 +519,7 @@ struct ContentView: View {
+@@ -581,9 +485,11 @@ struct ContentView: View {
+ 
+     /// Starts the run straight from the tap. The surface reshapes because the
+     /// run is going, so nothing waits on the animation.
++    /// Installing is the one thing the passcode gates: first install creates
++    /// it, every install after asks for it. Nothing else does.
+     private func startInstall() {
+         installPressed = false
+-        engine.runOneClick(customize: true)
++        showInstallPasscode = true
+     }
+ 
+     /// The button under a run's progress once it has ended.
+@@ -619,7 +525,7 @@ struct ContentView: View {
                  VStack(alignment: .leading, spacing: 4) {
                      Text(L("iOS %@ required", Engine.minimumTunnelOSText))
                          .font(.subheadline.weight(.medium))
@@ -2347,7 +2370,7 @@ index 89226f4..a5f702f 100644
                             engine.osVersionText, Engine.minimumTunnelOSText))
                          .font(.footnote)
                          .foregroundStyle(.secondary)
-@@ -685,7 +585,7 @@ struct ContentView: View {
+@@ -685,7 +591,7 @@ struct ContentView: View {
              .buttonStyle(.plain, sound: .tap)
              .disabled(engine.isImportingPairing)
              Text(insideLiveContainer
@@ -2356,7 +2379,7 @@ index 89226f4..a5f702f 100644
                   : L("SideStore opens and sends back the pairing file it has."))
                  .font(.footnote)
                  .foregroundStyle(.secondary)
-@@ -915,9 +815,9 @@ struct ContentView: View {
+@@ -915,9 +821,9 @@ struct ContentView: View {
          }
      }
  
@@ -2368,7 +2391,7 @@ index 89226f4..a5f702f 100644
      /// once that's done, where the new copy is.
      private func selfResignCard(_ certificate: ImportedCertificate, expiry: Date) -> some View {
          let done = engine.selfResignedBundleID != nil
-@@ -931,12 +831,12 @@ struct ContentView: View {
+@@ -931,12 +837,12 @@ struct ContentView: View {
                      .foregroundStyle(done ? Theme.accent : Theme.warning)
                      .frame(width: 28)
                  VStack(alignment: .leading, spacing: 4) {
@@ -2385,7 +2408,7 @@ index 89226f4..a5f702f 100644
                               certificate.info.displayName)
                           : L("It's signed with a free Apple ID's 7-day certificate. Re-sign it with “%@” and it lasts until %@. It installs as a new copy, with your certificate and pairing file.",
                               certificate.info.displayName, until))
-@@ -944,7 +844,7 @@ struct ContentView: View {
+@@ -944,7 +850,7 @@ struct ContentView: View {
                          .foregroundStyle(.secondary)
                          .fixedSize(horizontal: false, vertical: true)
                      Button { engine.resignItself() } label: {
@@ -2394,7 +2417,7 @@ index 89226f4..a5f702f 100644
                              .font(.footnote.weight(.medium))
                      }
                      .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-@@ -987,7 +887,7 @@ struct ContentView: View {
+@@ -987,7 +893,7 @@ struct ContentView: View {
  
      private var progressTitle: String {
          if engine.finished { return L("Installed") }
@@ -2403,7 +2426,7 @@ index 89226f4..a5f702f 100644
          return engine.isCancelling ? L("Cancelling") : L("Installing")
      }
  
-@@ -1153,7 +1053,7 @@ struct InstallPopup: View {
+@@ -1153,7 +1059,7 @@ struct InstallPopup: View {
                        tint: Theme.accent, onClose: close) {
                  HStack(spacing: 12) {
                      ProgressView().controlSize(.small)
@@ -2412,7 +2435,7 @@ index 89226f4..a5f702f 100644
                          .font(.subheadline)
                          .foregroundStyle(.secondary)
                          .fixedSize(horizontal: false, vertical: true)
-@@ -1271,11 +1171,11 @@ struct InstallPopup: View {
+@@ -1271,11 +1177,11 @@ struct InstallPopup: View {
                    tint: Theme.accent, onClose: close) {
              VStack(alignment: .leading, spacing: 16) {
                  NumberedSteps(steps: [
@@ -2426,7 +2449,7 @@ index 89226f4..a5f702f 100644
                  ])
                  VStack(spacing: 12) {
                      Button { engine.answerVPNSwitch(true) } label: {
-@@ -1390,7 +1290,7 @@ struct InstallPopup: View {
+@@ -1390,7 +1296,7 @@ struct InstallPopup: View {
              PopupCard(title: L("Sign with this certificate?"), systemImage: "checkmark.seal",
                        tint: Theme.accent, onClose: close) {
                  VStack(alignment: .leading, spacing: 16) {
@@ -2435,7 +2458,7 @@ index 89226f4..a5f702f 100644
                          .font(.subheadline)
                          .foregroundStyle(.secondary)
                          .fixedSize(horizontal: false, vertical: true)
-@@ -1398,7 +1298,7 @@ struct InstallPopup: View {
+@@ -1398,7 +1304,7 @@ struct InstallPopup: View {
                  }
              }
          case .signingIdentity(let pair):
@@ -2444,7 +2467,7 @@ index 89226f4..a5f702f 100644
                                              : L("Sign with this certificate?"),
                        systemImage: "checkmark.seal", tint: Theme.accent, onClose: close) {
                  VStack(alignment: .leading, spacing: 16) {
-@@ -1406,8 +1306,8 @@ struct InstallPopup: View {
+@@ -1406,8 +1312,8 @@ struct InstallPopup: View {
                          SigningIdentitySummary(info: info, udid: engine.deviceUDID, emphasized: true)
                      }
                      Text(pair.fromStore
@@ -2455,7 +2478,7 @@ index 89226f4..a5f702f 100644
                          .font(.subheadline)
                          .foregroundStyle(.secondary)
                          .fixedSize(horizontal: false, vertical: true)
-@@ -1418,12 +1318,12 @@ struct InstallPopup: View {
+@@ -1418,12 +1324,12 @@ struct InstallPopup: View {
      }
  
      /// The link popup's go-ahead and Cancel.
@@ -2470,7 +2493,7 @@ index 89226f4..a5f702f 100644
                           tint: Theme.positive, onClose: { engine.closePopup(.oldCopy(arrival)) }) {
              VStack(alignment: .leading, spacing: 16) {
                  Text(arrival.oldCopyWasFree
-@@ -1476,7 +1376,7 @@ struct InstallPopup: View {
+@@ -1476,7 +1382,7 @@ struct InstallPopup: View {
      }
  
      private var installLinkMessage: String {
@@ -2479,7 +2502,7 @@ index 89226f4..a5f702f 100644
          guard let current = engine.customIPAName else { return base }
          return base + " " + L("It replaces %@, the custom .ipa you have now.", current)
      }
-@@ -1484,13 +1384,13 @@ struct InstallPopup: View {
+@@ -1484,13 +1390,13 @@ struct InstallPopup: View {
      private func pairingLinkMessage(_ file: LinkedPairingFile) -> String {
          let base: String
          if !file.fromSideStore {
@@ -2496,7 +2519,7 @@ index 89226f4..a5f702f 100644
          }
          if let current = engine.importedPairingName {
              return base + " " + L("It replaces %@.", current)
-@@ -1514,7 +1414,7 @@ struct InstallPopup: View {
+@@ -1514,7 +1420,7 @@ struct InstallPopup: View {
                           onClose: close) {
              VStack(alignment: .leading, spacing: 16) {
                  Text(sideStoreCertificate
@@ -2505,7 +2528,7 @@ index 89226f4..a5f702f 100644
                       : L("Apple won't issue a second signing certificate for this Apple ID. Revoking the one it already has lets the install continue — but it can't be undone."))
                      .font(.subheadline)
                      .foregroundStyle(.secondary)
-@@ -1560,8 +1460,8 @@ struct InstallPopup: View {
+@@ -1560,8 +1466,8 @@ struct InstallPopup: View {
              Text(certManager.certs.isEmpty
                   ? L("Apple reports a certificate on this Apple ID, but none came back in the list. It may be a request that's still pending — wait a few minutes and tap Install again.")
                   : L("Every app already signed with the certificate you pick will stop launching, on every device — including apps installed by AltStore, SideStore, or a computer. This can't be undone. The install retries straight afterwards.")
@@ -2516,7 +2539,7 @@ index 89226f4..a5f702f 100644
                         : ""))
          }
      }
-@@ -1593,18 +1493,18 @@ struct InstallPopup: View {
+@@ -1593,18 +1499,18 @@ struct InstallPopup: View {
          }
      }
  
@@ -9620,7 +9643,7 @@ index e0e2a7f..1fb0f14 100644
          }
      }
 diff --git a/ios-app/MyAppsView.swift b/ios-app/MyAppsView.swift
-index 9c0caec..8e77889 100644
+index 9c0caec..5ca1a4c 100644
 --- a/ios-app/MyAppsView.swift
 +++ b/ios-app/MyAppsView.swift
 @@ -1,26 +1,26 @@
@@ -9690,56 +9713,7 @@ index 9c0caec..8e77889 100644
  /// from the same manager, so both pages show the same read and the same
  /// refresh.
  struct MyAppsView: View {
-@@ -77,6 +77,9 @@ struct MyAppsView: View {
- 
-     @State private var showSettings = false
-     @State private var confirmRefresh = false
-+    /// A refresh waiting on the passcode re-entry sheet.
-+    @State private var pendingRefresh: (() -> Void)?
-+    @State private var showPasscodeConfirm = false
- 
-     var body: some View {
-         NavigationStack {
-@@ -96,9 +99,15 @@ struct MyAppsView: View {
-             .background(AppBackground())
-             .toolbar { settingsToolbarItem(isPresented: $showSettings) }
-             .sheet(isPresented: $showSettings) { SettingsView() }
-+            .sheet(isPresented: $showPasscodeConfirm) {
-+                PasscodeConfirmView(subtitle: "Refreshing needs your passcode.") {
-+                    pendingRefresh?()
-+                    pendingRefresh = nil
-+                }
-+            }
-             .onAppear { manager.autoLoadMine() }
-             .alert(L("Refresh all apps?"), isPresented: $confirmRefresh) {
--                Button(L("Refresh all")) { manager.refreshMine() }
-+                Button(L("Refresh all")) { gateRefresh { manager.refreshMine() } }
-                 Button(L("Cancel"), role: .cancel) { }
-             } message: {
-                 let jobs = manager.mineRefreshable
-@@ -110,6 +119,12 @@ struct MyAppsView: View {
-         }
-     }
- 
-+    /// Refreshing re-asks for the passcode, even unlocked.
-+    private func gateRefresh(_ action: @escaping () -> Void) {
-+        pendingRefresh = action
-+        showPasscodeConfirm = true
-+    }
-+
-     // MARK: Header
- 
-     private var header: some View {
-@@ -276,7 +291,7 @@ struct MyAppsView: View {
-                 .accessibilityLabel(L("Done"))
-         default:
-             if refreshable {
--                Button { manager.refresh(bundleID: status.id) } label: {
-+                Button { gateRefresh { manager.refresh(bundleID: status.id) } } label: {
-                     Text(L("My apps|Refresh"))
-                 }
-                 .buttonStyle(SecondaryButtonStyle(), sound: .tap)
-@@ -298,7 +313,7 @@ struct MyAppsView: View {
+@@ -298,7 +298,7 @@ struct MyAppsView: View {
                      .foregroundStyle(Theme.muted)
                  Text(L("No apps yet"))
                      .font(.headline)
@@ -10023,10 +9997,10 @@ index 7318200..bd71572 100644
      /// system spelled `Mac OS X`. Since 2026-11-20 Apple's edge answers a
 diff --git a/ios-app/PasscodeGate.swift b/ios-app/PasscodeGate.swift
 new file mode 100644
-index 0000000..4bc4327
+index 0000000..01d05d6
 --- /dev/null
 +++ b/ios-app/PasscodeGate.swift
-@@ -0,0 +1,443 @@
+@@ -0,0 +1,366 @@
 +import SwiftUI
 +import CryptoKit
 +import CommonCrypto
@@ -10147,9 +10121,9 @@ index 0000000..4bc4327
 +
 +    var body: some View {
 +        ZStack {
-+            LinearGradient(colors: [Color(red: 0.42, green: 0.23, blue: 0.09).opacity(0.85), Color(red: 0.13, green: 0.26, blue: 0.15).opacity(0.75), Color(red: 0.08, green: 0.06, blue: 0.04)],
-+                           startPoint: .topLeading, endPoint: .bottomTrailing)
-+                .ignoresSafeArea()
++            // Exactly the Install screen's backdrop: near-black page with
++            // the accent wash at the top.
++            AppBackground()
 +            VStack(spacing: 28) {
 +                Spacer()
 +                VStack(spacing: 8) {
@@ -10157,20 +10131,22 @@ index 0000000..4bc4327
 +                        .resizable().scaledToFill()
 +                        .frame(width: 72, height: 72)
 +                        .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
++                        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
++                            .strokeBorder(Theme.hairline, lineWidth: 1))
 +                        .accessibilityHidden(true)
 +                    Text(title)
 +                        .font(.title3.weight(.semibold)).foregroundStyle(.white)
 +                    if let subtitle {
 +                        Text(subtitle)
-+                            .font(.footnote).foregroundStyle(.white.opacity(0.8))
++                            .font(.footnote).foregroundStyle(Theme.muted)
 +                            .multilineTextAlignment(.center)
 +                    }
 +                }
 +                HStack(spacing: 18) {
 +                    ForEach(0..<6, id: \.self) { i in
 +                        Circle()
-+                            .strokeBorder(.white, lineWidth: 1.5)
-+                            .background(Circle().fill(i < entry.count ? Color(red: 0.96, green: 0.74, blue: 0.43) : .clear))
++                            .strokeBorder(Theme.ice.opacity(0.55), lineWidth: 1.5)
++                            .background(Circle().fill(i < entry.count ? Theme.fill : .clear))
 +                            .frame(width: 13, height: 13)
 +                    }
 +                }
@@ -10178,14 +10154,13 @@ index 0000000..4bc4327
 +                keypad
 +                if let lockedUntil, lockedUntil > Date() {
 +                    Text("Try again in \(Int(lockedUntil.timeIntervalSinceNow) + 1)s")
-+                        .font(.footnote).foregroundStyle(.white.opacity(0.8))
++                        .font(.footnote).foregroundStyle(Theme.muted)
 +                }
 +                Spacer()
 +                Button(cancelTitle) { entry = ""; onCancel() }
-+                    .foregroundStyle(.white).padding(.bottom, 12)
++                    .foregroundStyle(Theme.accent).padding(.bottom, 12)
 +            }
 +            .padding()
-+            .glassScreen()
 +        }
 +        .onChange(of: shake) { _, _ in entry = "" }
 +    }
@@ -10206,12 +10181,13 @@ index 0000000..4bc4327
 +                                    Text(key).font(.system(size: key == "⌫" ? 26 : 34, weight: .regular))
 +                                    if let sub = letters[key], !sub.isEmpty {
 +                                        Text(sub).font(.system(size: 10, weight: .semibold))
-+                                            .tracking(2)
++                                            .tracking(2).foregroundStyle(Theme.muted)
 +                                    }
 +                                }
 +                                .foregroundStyle(.white)
 +                                .frame(width: 76, height: 76)
-+                                .glassCircle()
++                                .background(Circle().fill(Theme.card))
++                                .overlay(Circle().strokeBorder(Theme.hairline, lineWidth: 1))
 +                            }
 +                            .buttonStyle(.plain)
 +                        }
@@ -10233,41 +10209,13 @@ index 0000000..4bc4327
 +    }
 +}
 +
-+/// The unlocked session. Unlocking once (at launch, or after setup) opens
-+/// the whole app; backgrounding for over 60 seconds relocks it. Sensitive
-+/// actions (Apple ID changes, refresh) still re-ask via
-+/// `PasscodeConfirmView`, even inside an unlocked session.
-+@MainActor
-+final class PasscodeSession: ObservableObject {
-+    static let shared = PasscodeSession()
-+    @Published private(set) var unlocked = false
-+    private var backgroundedAt: Date?
-+
-+    func unlock() { unlocked = true; backgroundedAt = nil }
-+    func lock() { unlocked = false; backgroundedAt = nil }
-+
-+    func scenePhaseChanged(_ phase: ScenePhase) {
-+        switch phase {
-+        case .background:
-+            if unlocked { backgroundedAt = Date() }
-+        case .active:
-+            if let backgroundedAt, Date().timeIntervalSince(backgroundedAt) > 60 {
-+                lock()
-+            }
-+            backgroundedAt = nil
-+        default:
-+            break
-+        }
-+    }
-+}
-+
-+/// The app gate, wrapping the whole app after onboarding. First run:
-+/// choose a 6-digit passcode and confirm it, then straight in. Later
-+/// launches (and returns after >60s in the background): enter it.
-+struct PasscodeGateView<Content: View>: View {
-+    @ViewBuilder var content: () -> Content
-+    @ObservedObject private var session = PasscodeSession.shared
-+    @Environment(\.scenePhase) private var scenePhase
++/// The install gate, shown only when Install is tapped. First install:
++/// choose a 6-digit passcode and confirm it, then the install runs. Every
++/// install after: enter it. Nothing else in the app asks — opening it,
++/// refreshing and Settings are all ungated. Cancel does nothing.
++struct InstallPasscodeView: View {
++    var onSuccess: () -> Void
++    @Environment(\.dismiss) private var dismiss
 +    @State private var shake = 0
 +    @State private var failures = 0
 +    @State private var lockedUntil: Date?
@@ -10277,9 +10225,7 @@ index 0000000..4bc4327
 +
 +    var body: some View {
 +        Group {
-+            if session.unlocked {
-+                content()
-+            } else if !InstallPasscode.isSet {
++            if !InstallPasscode.isSet {
 +                if let pendingSetup {
 +                    PasscodeEntryView(title: "Confirm Passcode",
 +                                      subtitle: setupNote,
@@ -10287,7 +10233,7 @@ index 0000000..4bc4327
 +                                      onCancel: { self.pendingSetup = nil }) { code in
 +                        if code == pendingSetup {
 +                            if InstallPasscode.set(code) {
-+                                withAnimation(.smooth) { session.unlock() }
++                                succeed()
 +                            } else {
 +                                setupNote = "Couldn't save it. Try again."
 +                                self.pendingSetup = nil
@@ -10300,22 +10246,22 @@ index 0000000..4bc4327
 +                    }
 +                } else {
 +                    PasscodeEntryView(title: "Create Passcode",
-+                                      subtitle: setupNote ?? "Choose a 6-digit passcode. You'll need it to open BareInstaller, install and refresh apps, and change Apple ID settings.",
++                                      subtitle: setupNote ?? "Choose a 6-digit passcode. You'll need it to install apps.",
 +                                      shake: $shake,
-+                                      onCancel: {}) { code in
++                                      onCancel: { dismiss() }) { code in
 +                        setupNote = nil
 +                        pendingSetup = code
 +                    }
 +                }
 +            } else {
 +                PasscodeEntryView(title: "Enter Passcode",
-+                                  subtitle: "Forgot it? Delete and reinstall the app to set a new one.",
++                                  subtitle: "Installing needs your passcode. Forgot it? Delete and reinstall the app to set a new one.",
 +                                  shake: $shake,
 +                                  lockedUntil: lockedUntil,
-+                                  onCancel: {}) { code in
++                                  onCancel: { dismiss() }) { code in
 +                    if InstallPasscode.matches(code) {
 +                        failures = 0
-+                        withAnimation(.smooth) { session.unlock() }
++                        succeed()
 +                    } else {
 +                        failures += 1
 +                        withAnimation(.default) { shake += 1 }
@@ -10327,45 +10273,14 @@ index 0000000..4bc4327
 +                }
 +            }
 +        }
-+        .onChange(of: scenePhase) { _, phase in
-+            session.scenePhaseChanged(phase)
-+        }
 +    }
-+}
 +
-+/// Re-asks for the passcode before one sensitive action, even inside an
-+/// unlocked session. Calls `onSuccess` only on a correct entry; Cancel
-+/// (or a swipe down) does nothing.
-+struct PasscodeConfirmView: View {
-+    var title: String = "Enter Passcode"
-+    var subtitle: String? = nil
-+    var onSuccess: () -> Void
-+    @Environment(\.dismiss) private var dismiss
-+    @State private var shake = 0
-+    @State private var failures = 0
-+    @State private var lockedUntil: Date?
-+
-+    var body: some View {
-+        PasscodeEntryView(title: title,
-+                          subtitle: subtitle,
-+                          shake: $shake,
-+                          lockedUntil: lockedUntil,
-+                          onCancel: { dismiss() }) { code in
-+            if InstallPasscode.matches(code) {
-+                dismiss()
-+                // Let the sheet finish dismissing before the action presents
-+                // anything of its own (an editor, an alert).
-+                let action = onSuccess
-+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { action() }
-+            } else {
-+                failures += 1
-+                withAnimation(.default) { shake += 1 }
-+                if failures >= 5 {
-+                    lockedUntil = Date().addingTimeInterval(60)
-+                    failures = 0
-+                }
-+            }
-+        }
++    private func succeed() {
++        dismiss()
++        // Let the sheet finish dismissing before the install presents
++        // anything of its own.
++        let action = onSuccess
++        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { action() }
 +    }
 +}
 +
@@ -10383,13 +10298,13 @@ index 0000000..4bc4327
 +        } header: {
 +            Text("Passcode")
 +        } footer: {
-+            Text("Asked when BareInstaller opens, before installing or refreshing, and before Apple ID changes. Backgrounding for over a minute relocks it. Forgot it? Delete and reinstall the app to set a new one.")
++            Text("Asked only before installing. Forgot it? Delete and reinstall the app to set a new one.")
 +        }
 +        .sheet(isPresented: $showChange) { ChangePasscodeView() }
 +    }
 +}
 +
-+/// Current passcode, then new, then confirm. Same glass keypad.
++/// Current passcode, then new, then confirm. Same themed keypad.
 +private struct ChangePasscodeView: View {
 +    @Environment(\.dismiss) private var dismiss
 +    @State private var shake = 0
@@ -10450,24 +10365,6 @@ index 0000000..4bc4327
 +    func effectValue(size: CGSize) -> ProjectionTransform {
 +        ProjectionTransform(CGAffineTransform(
 +            translationX: 10 * sin(animatableData * .pi * 4), y: 0))
-+    }
-+}
-+
-+private extension View {
-+    @ViewBuilder func glassCircle() -> some View {
-+        if #available(iOS 26.0, *) {
-+            self.glassEffect(.regular.interactive(), in: .circle)
-+        } else {
-+            self.background(.ultraThinMaterial, in: Circle())
-+                .overlay(Circle().strokeBorder(.white.opacity(0.35), lineWidth: 0.5))
-+        }
-+    }
-+    @ViewBuilder func glassScreen() -> some View {
-+        if #available(iOS 26.0, *) {
-+            self.glassEffect(.regular, in: .rect(cornerRadius: 0))
-+        } else {
-+            self.background(.ultraThinMaterial)
-+        }
 +    }
 +}
 diff --git a/ios-app/PortugueseStrings.swift b/ios-app/PortugueseStrings.swift
@@ -11988,20 +11885,10 @@ index ace4a99..d93e042 100644
  
      /// The earliest the next request may go out.
 diff --git a/ios-app/SettingsView.swift b/ios-app/SettingsView.swift
-index 3125aaa..b7eecc7 100644
+index 3125aaa..c262a89 100644
 --- a/ios-app/SettingsView.swift
 +++ b/ios-app/SettingsView.swift
-@@ -22,6 +22,9 @@ struct SettingsView: View {
-     @State private var pendingTeamReset: SavedAccount?
-     /// Set while the add/edit sheet is up, and for which account.
-     @State private var editorTarget: AccountEditorTarget?
-+    /// An Apple ID change waiting on the passcode re-entry sheet.
-+    @State private var pendingGatedAction: (() -> Void)?
-+    @State private var showPasscodeConfirm = false
- 
-     /// True once "Custom…" is picked, revealing the free-form URL field.
-     @State private var anisetteIsCustom = false
-@@ -53,6 +56,7 @@ struct SettingsView: View {
+@@ -53,6 +53,7 @@ struct SettingsView: View {
          NavigationStack {
              Form {
                  accountSection
@@ -12009,42 +11896,7 @@ index 3125aaa..b7eecc7 100644
                  SigningSection()
                  languageSection
                  ColorSections()
-@@ -65,6 +69,12 @@ struct SettingsView: View {
-                 logSection
-             }
-             .sheet(item: $editorTarget) { AccountEditor(target: $0) }
-+            .sheet(isPresented: $showPasscodeConfirm) {
-+                PasscodeConfirmView(subtitle: "Apple ID changes need your passcode.") {
-+                    pendingGatedAction?()
-+                    pendingGatedAction = nil
-+                }
-+            }
-             .sheet(isPresented: $showReport) { ReportProblemView() }
-             // Attached to the Form, apart from the download alert below, so the
-             // two alerts don't conflict.
-@@ -112,6 +122,12 @@ struct SettingsView: View {
- 
-     // MARK: Account
- 
-+    /// Apple ID changes re-ask for the passcode, even unlocked.
-+    private func gate(_ action: @escaping () -> Void) {
-+        pendingGatedAction = action
-+        showPasscodeConfirm = true
-+    }
-+
-     /// Saved Apple IDs: tap to make one active, swipe to edit or remove one or
-     /// pick its team again, or add a new one. None of it while an app is being
-     /// signed with one of them.
-@@ -119,7 +135,7 @@ struct SettingsView: View {
-         let inUse = engine.savedAccountInUse
-         return Section {
-             ForEach(accounts.accounts) { account in
--                Button { accounts.activate(account) } label: { accountRow(account) }
-+                Button { gate { accounts.activate(account) } } label: { accountRow(account) }
-                     // `.plain` keeps the row text from using the accent color.
-                     .buttonStyle(.plain, sound: .tick)
-                     .disabled(inUse)
-@@ -130,11 +146,11 @@ struct SettingsView: View {
+@@ -130,7 +131,7 @@ struct SettingsView: View {
                      }
              }
              if accounts.accounts.isEmpty {
@@ -12053,38 +11905,7 @@ index 3125aaa..b7eecc7 100644
                      .font(.subheadline)
                      .foregroundStyle(.secondary)
              }
--            Button { editorTarget = .new } label: {
-+            Button { gate { editorTarget = .new } } label: {
-                 Label(L("Add Apple ID"), systemImage: "plus.circle")
-             }
-             .disabled(inUse)
-@@ -171,14 +187,14 @@ struct SettingsView: View {
-     @ViewBuilder
-     private func accountActions(_ account: SavedAccount) -> some View {
-         Button(role: .destructive) {
--            pendingRemove = account
-+            gate { pendingRemove = account }
-         } label: {
-             Label(L("Remove"), systemImage: "trash")
-         }
-         // Set explicitly: the row's `.plain` style removes the destructive red.
-         .tint(Theme.negative)
-         Button {
--            editorTarget = .existing(account)
-+            gate { editorTarget = .existing(account) }
-         } label: {
-             Label(L("Edit"), systemImage: "pencil")
-         }
-@@ -187,7 +203,7 @@ struct SettingsView: View {
-         // asked for.
-         if accounts.team(for: account.normalized) != nil {
-             Button {
--                pendingTeamReset = account
-+                gate { pendingTeamReset = account }
-             } label: {
-                 Label(L("Team"), systemImage: "person.2")
-             }
-@@ -260,7 +276,7 @@ struct SettingsView: View {
+@@ -260,7 +261,7 @@ struct SettingsView: View {
  
      // MARK: Connection
  
@@ -12093,7 +11914,7 @@ index 3125aaa..b7eecc7 100644
      /// backup connection's page, for when it can't.
      private var connectionSection: some View {
          Section {
-@@ -274,8 +290,8 @@ struct SettingsView: View {
+@@ -274,8 +275,8 @@ struct SettingsView: View {
              Text(L("Connection"))
          } footer: {
              Text(engine.pairingOpensDirectly
@@ -12104,7 +11925,7 @@ index 3125aaa..b7eecc7 100644
          }
      }
  
-@@ -453,7 +469,7 @@ struct SettingsView: View {
+@@ -453,7 +454,7 @@ struct SettingsView: View {
          } footer: {
              Text(engine.anisetteAuto
                   ? L("Auto starts with the server that signed in last, then tries the others, the ones most likely to work first.")
@@ -12113,7 +11934,7 @@ index 3125aaa..b7eecc7 100644
          }
      }
  
-@@ -576,7 +592,7 @@ private struct LogHeader: View {
+@@ -576,7 +577,7 @@ private struct LogHeader: View {
  
  // MARK: - Backup connection
  
@@ -12122,7 +11943,7 @@ index 3125aaa..b7eecc7 100644
  /// connect to this iPhone by itself. How to set it up in WireGuard, LocalDevVPN's
  /// controls where it's still installed (they use its `localdevvpn://enable` URL,
  /// which connects and returns here), and the settings only it uses.
-@@ -644,7 +660,7 @@ private struct BackupConnectionView: View {
+@@ -644,7 +645,7 @@ private struct BackupConnectionView: View {
          } footer: {
              Text(localDevVPNDidntOpen
                   ? L("LocalDevVPN didn't open, so it isn't installed. It's gone from the App Store: use Loopback in WireGuard instead.")
@@ -12758,7 +12579,7 @@ index 07d4f01..963db74 100644
          case .altStore?:
              steps.append(L("Open AltStore and sign in with the same Apple ID."))
 diff --git a/ios-app/SideInstallerApp.swift b/ios-app/SideInstallerApp.swift
-index 2ae5e60..6a98e01 100644
+index 2ae5e60..17142a3 100644
 --- a/ios-app/SideInstallerApp.swift
 +++ b/ios-app/SideInstallerApp.swift
 @@ -1,11 +1,9 @@
@@ -12774,7 +12595,7 @@ index 2ae5e60..6a98e01 100644
      // Held here so every screen redraws when the language setting changes.
      @StateObject private var localizer = Localizer.shared
      // The saved Apple IDs, shared by every screen that signs in.
-@@ -30,21 +28,21 @@ struct SideInstallerApp: App {
+@@ -30,6 +28,8 @@ struct SideInstallerApp: App {
          CrashDiagnostics.shared.start()
          // Drawn now so the first tap already has its sound.
          SoundEffects.prepare()
@@ -12783,11 +12604,9 @@ index 2ae5e60..6a98e01 100644
      }
  
      var body: some Scene {
-         WindowGroup {
-             ZStack {
+@@ -38,13 +38,11 @@ struct SideInstallerApp: App {
                  if hasAcceptedTOS && hasCompletedAccountSetup {
--                    RootView()
-+                    PasscodeGateView { RootView() }
+                     RootView()
                          .environment(engine)
 -                        .environmentObject(updateChecker)
                          .environmentObject(localizer)
