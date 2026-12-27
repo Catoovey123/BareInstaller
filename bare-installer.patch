@@ -279,17 +279,9 @@ index 8cc9f05..5176bed 100644
      private init(card: RGBColor, raised: RGBColor, ice: RGBColor, muted: RGBColor) {
          self.card = card
 diff --git a/ios-app/AccountStore.swift b/ios-app/AccountStore.swift
-index 357c638..aa7e692 100644
+index 357c638..c49d7d6 100644
 --- a/ios-app/AccountStore.swift
 +++ b/ios-app/AccountStore.swift
-@@ -1,6 +1,6 @@
- import Foundation
- import Security
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- /// One saved Apple ID. Only the email is kept in the struct: the password lives
- /// in the keychain filed under `id`, so it never reaches a plist or an
 @@ -51,7 +51,7 @@ final class AccountStore: ObservableObject {
      private static let activeKey = "activeAppleAccountID"
      private static let teamsKey = "signingTeamByAppleID"
@@ -739,16 +731,9 @@ index 0000000..08286c1
 +    }
 +}
 diff --git a/ios-app/CertManager.swift b/ios-app/CertManager.swift
-index d8c15e6..91f9f8d 100644
+index d8c15e6..69b720a 100644
 --- a/ios-app/CertManager.swift
 +++ b/ios-app/CertManager.swift
-@@ -1,5 +1,5 @@
- import Foundation
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- /// One iOS development certificate, decoded from `si_cert_list`'s JSON, where
- /// Apple's optionals arrive flattened to "".
 @@ -13,7 +13,7 @@ struct DevCert: Identifiable, Decodable, Equatable {
      let status: String
      /// RFC3339 expiry (e.g. `2027-01-01T00:00:00Z`), or "" if Apple omitted it.
@@ -2634,16 +2619,9 @@ index e18944a..5491507 100644
  }
  
 diff --git a/ios-app/DeviceConnection.swift b/ios-app/DeviceConnection.swift
-index d724be0..0756d93 100644
+index d724be0..b2249d5 100644
 --- a/ios-app/DeviceConnection.swift
 +++ b/ios-app/DeviceConnection.swift
-@@ -1,5 +1,5 @@
- import Foundation
--import SideInstallerFFI
-+import BareInstallerFFI
- import Darwin
- import zlib
- 
 @@ -365,7 +365,7 @@ final class DeviceConnection {
      /// stores this iPhone's own record and falls back to its own lockdownd on
      /// 127.0.0.1. Never from iOS 26.4 on, where no lockdown record gets through
@@ -2809,18 +2787,9 @@ index 4042865..579b2c9 100644
  /// `DeviceConnection.connectDirectLockdown`.
  enum DirectLockdownTransport {
 diff --git a/ios-app/Engine.swift b/ios-app/Engine.swift
-index 79fd00c..341af7a 100644
+index 79fd00c..7ee3003 100644
 --- a/ios-app/Engine.swift
 +++ b/ios-app/Engine.swift
-@@ -2,7 +2,7 @@ import Foundation
- import Network
- import Observation
- import UIKit
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- /// One ordered step of the one-click install.
- enum Step: Int, CaseIterable, Identifiable {
 @@ -106,7 +106,7 @@ enum EngineError: LocalizedError {
          case .appLimit:
              return L("This iPhone already has three apps signed with a free Apple ID, the most iOS allows, counting expired ones. Delete one of them, then try again.")
@@ -3826,16 +3795,9 @@ index 79fd00c..341af7a 100644
      enum Method: String, Decodable {
          /// A code went to the account's trusted Apple devices.
 diff --git a/ios-app/EntitlementsView.swift b/ios-app/EntitlementsView.swift
-index 4dbc311..dc25035 100644
+index 4dbc311..2257bec 100644
 --- a/ios-app/EntitlementsView.swift
 +++ b/ios-app/EntitlementsView.swift
-@@ -1,5 +1,5 @@
- import SwiftUI
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- // MARK: - Catalogue
- 
 @@ -114,7 +114,7 @@ final class EntitlementsManager: ObservableObject {
      /// CertSession*. Used, replaced and freed on `queue` only; the main thread
      /// goes by `isSignedIn`.
@@ -5072,17 +5034,9 @@ index 1fd85b6..a2eb58a 100644
 +        "Activez votre propre VPN, puis ouvrez BareInstaller et touchez Continuer.",
  ]
 diff --git a/ios-app/IPACustomization.swift b/ios-app/IPACustomization.swift
-index a024caa..e56f492 100644
+index a024caa..eff1d39 100644
 --- a/ios-app/IPACustomization.swift
 +++ b/ios-app/IPACustomization.swift
-@@ -1,6 +1,6 @@
- import Foundation
- import UIKit
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- // MARK: - What the user changes
- 
 @@ -142,12 +142,12 @@ struct IPACustomization: Codable, Equatable {
  /// what was picked for them beside it: the icon as a PNG, the entitlements
  /// file, and a folder of tweaks. The Install tab keeps them in Application
@@ -5126,18 +5080,9 @@ index a024caa..e56f492 100644
              ("\(base)60x60@2x.png", 120), ("\(base)60x60@3x.png", 180),
              ("\(base)76x76@2x~ipad.png", 152), ("\(base)83.5x83.5@2x~ipad.png", 167),
 diff --git a/ios-app/ImportedCertificates.swift b/ios-app/ImportedCertificates.swift
-index 79f026d..6917423 100644
+index 79f026d..3f9f310 100644
 --- a/ios-app/ImportedCertificates.swift
 +++ b/ios-app/ImportedCertificates.swift
-@@ -2,7 +2,7 @@ import CryptoKit
- import Foundation
- import Observation
- import Security
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- // Signing with a certificate and provisioning profile the user imported, in
- // place of the Apple ID: a paid developer account's development or
 @@ -40,7 +40,7 @@ struct SigningIdentityInfo: Codable, Hashable {
          case adhoc
          /// Any device: in-house distribution.
@@ -9407,14 +9352,10 @@ index eec1484..29ffb00 100644
      @ObservationIgnored private var pending: [Entry] = []
      @ObservationIgnored private let lock = NSLock()
 diff --git a/ios-app/Loopback.swift b/ios-app/Loopback.swift
-index 0336ede..89497dd 100644
+index 0336ede..42e898f 100644
 --- a/ios-app/Loopback.swift
 +++ b/ios-app/Loopback.swift
-@@ -1,10 +1,10 @@
--import SideInstallerFFI
-+import BareInstallerFFI
- import SwiftUI
- import UIKit
+@@ -4,7 +4,7 @@ import UIKit
  
  // MARK: - Loopback
  //
@@ -9752,16 +9693,9 @@ index 715e894..1f6a47c 100644
              monitor.cancel()
              continuation.finish()
 diff --git a/ios-app/PairingController.swift b/ios-app/PairingController.swift
-index 32c233b..16a090a 100644
+index 32c233b..6bca74e 100644
 --- a/ios-app/PairingController.swift
 +++ b/ios-app/PairingController.swift
-@@ -1,5 +1,5 @@
- import Foundation
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- /// Somewhere outside the app that shows this iPhone's pairing code while the
- /// app is behind Settings.
 @@ -10,7 +10,7 @@ protocol PairingCodeSurface {
      /// Settings is asking for `code`.
      func show(code: String)
@@ -12050,16 +11984,10 @@ index 1ee5a93..0311c8d 100644
          AppShortcut(intent: SetSavedPlaceIntent(),
                      phrases: ["Spoof my location to \(\.$place) with \(.applicationName)",
 diff --git a/ios-app/SideBySideView.swift b/ios-app/SideBySideView.swift
-index 07d4f01..963db74 100644
+index 07d4f01..89bfa35 100644
 --- a/ios-app/SideBySideView.swift
 +++ b/ios-app/SideBySideView.swift
-@@ -1,15 +1,15 @@
- import SwiftUI
- import UIKit
- import UniformTypeIdentifiers
--import SideInstallerFFI
-+import BareInstallerFFI
- 
+@@ -6,10 +6,10 @@ import SideInstallerFFI
  // MARK: - What goes on their iPhone
  
  /// What Side by Side can put on another iPhone, the choice iLoader offers:
@@ -12732,14 +12660,10 @@ index ab90b4c..f49c7ea 100644
      /// SideStore, Madeira, or AltStore. A custom IPA that is one of them is set
      /// up just like that build's download. Nil for any other app, for
 diff --git a/ios-app/SigningTeams.swift b/ios-app/SigningTeams.swift
-index cac2696..27aadbf 100644
+index cac2696..858c0f9 100644
 --- a/ios-app/SigningTeams.swift
 +++ b/ios-app/SigningTeams.swift
-@@ -1,10 +1,10 @@
- import SwiftUI
--import SideInstallerFFI
-+import BareInstallerFFI
- 
+@@ -4,7 +4,7 @@ import SideInstallerFFI
  // MARK: - Teams
  
  /// One of an Apple Account's developer teams, as a sign-in lists them when it
@@ -15336,16 +15260,9 @@ index 6b33426..942fcbc 100644
 +        "Kendi VPN'ini aç, sonra BareInstaller'ı açıp Devam et'e dokun.",
  ]
 diff --git a/ios-app/TweakInjector.swift b/ios-app/TweakInjector.swift
-index 124eeb4..e25d7d9 100644
+index 124eeb4..79cd5e6 100644
 --- a/ios-app/TweakInjector.swift
 +++ b/ios-app/TweakInjector.swift
-@@ -1,5 +1,5 @@
- import Foundation
--import SideInstallerFFI
-+import BareInstallerFFI
- 
- /// Puts tweaks into an unpacked app before it's signed, as Feather's
- /// `TweakHandler` does: each library is copied into the app's Frameworks
 @@ -28,7 +28,7 @@ enum TweakInjector {
              case .nothingInside(let name): L("%@ has no tweak library in it.", name)
              case .notARM64(let name): L("%@ isn't built for this iPhone (arm64).", name)
@@ -16824,19 +16741,6 @@ index ad8ed05..faeec07 100644
 +        #expect(!cert("").signedBareInstaller(serials: ["0"]))
      }
  }
-diff --git a/ios-tests/DirectLockdownTransportTests.swift b/ios-tests/DirectLockdownTransportTests.swift
-index d933c0f..d1dafdd 100644
---- a/ios-tests/DirectLockdownTransportTests.swift
-+++ b/ios-tests/DirectLockdownTransportTests.swift
-@@ -1,7 +1,7 @@
- import Darwin
- import Foundation
- import os
--import SideInstallerFFI
-+import BareInstallerFFI
- import Testing
- @testable import SideInstaller
- 
 diff --git a/ios-tests/FailureMessagesTests.swift b/ios-tests/FailureMessagesTests.swift
 index 8c89b87..32a09b2 100644
 --- a/ios-tests/FailureMessagesTests.swift
