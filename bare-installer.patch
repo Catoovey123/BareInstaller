@@ -1,3 +1,146 @@
+diff --git a/ios-app/AccentPalette.swift b/ios-app/AccentPalette.swift
+index 8cc9f05..5176bed 100644
+--- a/ios-app/AccentPalette.swift
++++ b/ios-app/AccentPalette.swift
+@@ -101,17 +101,17 @@ extension RGBColor {
+     static let white = RGBColor(255, 255, 255)
+     static let black = RGBColor(0, 0, 0)
+ 
+-    /// The page behind everything: a navy so deep it reads as black until a
+-    /// card sits on it. Also what the logo art's tiles are filled with.
+-    static let page = RGBColor(5, 11, 24)
+-    /// A card on the page, in the app's own navy.
+-    static let card = RGBColor(13, 21, 36)
++    /// The page behind everything: a forest-brown so deep it reads as black
++    /// until a card sits on it, matching the brown bear app icon.
++    static let page = RGBColor(20, 15, 9)
++    /// A card on the page, in the app's own warm brown.
++    static let card = RGBColor(38, 28, 18)
+     /// One step above a card: popups, which float over the dimmed app.
+-    static let raised = RGBColor(20, 30, 49)
++    static let raised = RGBColor(54, 40, 26)
+ 
+     /// The app's own colour, main and secondary, until another is picked in
+-    /// Settings.
+-    static let standardAccent = RGBColor(38, 105, 237)
++    /// Settings: bear-brown amber, to fit the bear-and-fish icon.
++    static let standardAccent = RGBColor(196, 116, 48)
+     /// The deep blue the logo art's patterns are drawn in, in the asset
+     /// catalog.
+     static let artNavy = RGBColor(9, 50, 143)
+@@ -139,13 +139,13 @@ struct AccentPalette: Hashable, Sendable {
+     let wash: RGBColor
+ 
+     init(_ color: RGBColor) {
+-        // The app's own blues were picked by hand.
++        // The app's own bear browns were picked by hand.
+         if color == .standardAccent {
+             fill = color
+             onFill = .white
+-            accent = RGBColor(96, 167, 253)
+-            shade = .artNavy
+-            wash = .artNavy
++            accent = RGBColor(245, 188, 110)
++            shade = RGBColor(94, 52, 24)
++            wash = RGBColor(74, 48, 26)
+             return
+         }
+         // A colour as dark as the page would hide its buttons.
+@@ -162,7 +162,7 @@ struct AccentPalette: Hashable, Sendable {
+ 
+ /// What the app's cards, popups and quiet controls are drawn in, from the
+ /// secondary colour picked in Settings. Always as dark, or as pale, as the
+-/// app's own navy ramp, with only the hue changed, so text reads the same on
++/// app's own brown ramp, with only the hue changed, so text reads the same on
+ /// any of them. The page behind them stays near-black.
+ struct SurfacePalette: Hashable, Sendable {
+     /// A card on the page.
+@@ -174,9 +174,9 @@ struct SurfacePalette: Hashable, Sendable {
+     /// Captions, meta and quiet icons: at least 4.5:1 on a popup.
+     let muted: RGBColor
+ 
+-    /// The app's own navy, picked by hand.
++    /// The app's own warm brown, picked by hand.
+     static let standard = SurfacePalette(card: .card, raised: .raised,
+-                                         ice: RGBColor(185, 211, 249), muted: RGBColor(127, 141, 165))
++                                         ice: RGBColor(242, 222, 196), muted: RGBColor(194, 172, 143))
+ 
+     private init(card: RGBColor, raised: RGBColor, ice: RGBColor, muted: RGBColor) {
+         self.card = card
+diff --git a/ios-app/AppColor.swift b/ios-app/AppColor.swift
+index 51ed1f5..88fc651 100644
+--- a/ios-app/AppColor.swift
++++ b/ios-app/AppColor.swift
+@@ -24,7 +24,10 @@ final class AppColor {
+     init(defaults: UserDefaults = .standard) {
+         self.defaults = defaults
+         func stored(_ key: String) -> RGBColor {
+-            defaults.string(forKey: key).flatMap(RGBColor.init(hex:)) ?? .standardAccent
++            // The old blue default migrates to the bear-brown theme.
++            let legacyBlue = RGBColor(38, 105, 237)
++            let value = defaults.string(forKey: key).flatMap(RGBColor.init(hex:))
++            return (value == nil || value == legacyBlue) ? .standardAccent : value!
+         }
+         let (color, secondary) = (stored(Self.defaultsKey), stored(Self.secondaryDefaultsKey))
+         self.color = color
+@@ -60,33 +63,33 @@ final class AppColor {
+ 
+ /// The colours Settings offers with one tap.
+ enum AccentPreset: CaseIterable, Identifiable {
+-    case blue, purple, pink, red, orange, yellow, green, teal
++    case brown, amber, forest, rust, honey, olive, river, purple
+ 
+     var id: Self { self }
+ 
+     var color: RGBColor {
+         switch self {
+-        case .blue:   .standardAccent
++        case .brown:  .standardAccent
++        case .amber:  RGBColor(222, 144, 44)
++        case .forest: RGBColor(52, 112, 62)
++        case .rust:   RGBColor(190, 72, 44)
++        case .honey:  RGBColor(232, 178, 58)
++        case .olive:  RGBColor(122, 132, 52)
++        case .river:  RGBColor(44, 128, 132)
+         case .purple: RGBColor(130, 74, 228)
+-        case .pink:   RGBColor(219, 44, 135)
+-        case .red:    RGBColor(219, 43, 51)
+-        case .orange: RGBColor(249, 125, 20)
+-        case .yellow: RGBColor(245, 191, 13)
+-        case .green:  RGBColor(17, 138, 65)
+-        case .teal:   RGBColor(11, 133, 137)
+         }
+     }
+ 
+     var name: String {
+         switch self {
+-        case .blue:   L("Blue")
++        case .brown:  L("Brown")
++        case .amber:  L("Amber")
++        case .forest: L("Forest")
++        case .rust:   L("Rust")
++        case .honey:  L("Honey")
++        case .olive:  L("Olive")
++        case .river:  L("River")
+         case .purple: L("Purple")
+-        case .pink:   L("Pink")
+-        case .red:    L("Red")
+-        case .orange: L("Orange")
+-        case .yellow: L("Yellow")
+-        case .green:  L("Green")
+-        case .teal:   L("Teal")
+         }
+     }
+ }
+@@ -342,7 +345,7 @@ enum LogoTiles {
+     private static var drawnShade = RGBColor.artNavy
+ 
+     /// Nil when the asset is right as it is: another app's icon, or the app's
+-    /// own blue.
++    /// own brown.
+     static func recoloured(_ name: String, shade: RGBColor) -> UIImage? {
+         guard shade != .artNavy, own.contains(name) else { return nil }
+         if shade != drawnShade {
 diff --git a/ios-app/AutoRefresh.swift b/ios-app/AutoRefresh.swift
 new file mode 100644
 index 0000000..08286c1
@@ -69,10 +212,10 @@ index 79fd00c..bd01f4e 100644
      var releaseChannel: ReleaseChannel = .nightly
      /// The track the selected build is installed from: the picked one, or the
 diff --git a/ios-app/Info.plist b/ios-app/Info.plist
-index c1e0da0..c162da1 100644
+index c1e0da0..5b06da6 100644
 --- a/ios-app/Info.plist
 +++ b/ios-app/Info.plist
-@@ -5,6 +5,7 @@
+@@ -5,11 +5,12 @@
  	<key>BGTaskSchedulerPermittedIdentifiers</key>
  	<array>
  		<string>$(PRODUCT_BUNDLE_IDENTIFIER).install.*</string>
@@ -80,6 +223,12 @@ index c1e0da0..c162da1 100644
  	</array>
  	<key>CFBundleDevelopmentRegion</key>
  	<string>en</string>
+ 	<key>CFBundleDisplayName</key>
+-	<string>SideInstaller</string>
++	<string>BareInstaller</string>
+ 	<key>CFBundleDocumentTypes</key>
+ 	<array>
+ 		<dict>
 @@ -88,6 +89,7 @@
  	<key>UIBackgroundModes</key>
  	<array>
@@ -90,7 +239,7 @@ index c1e0da0..c162da1 100644
  	<key>UIFileSharingEnabled</key>
 diff --git a/ios-app/PasscodeGate.swift b/ios-app/PasscodeGate.swift
 new file mode 100644
-index 0000000..1bad068
+index 0000000..96168c7
 --- /dev/null
 +++ b/ios-app/PasscodeGate.swift
 @@ -0,0 +1,366 @@
@@ -214,7 +363,7 @@ index 0000000..1bad068
 +
 +    var body: some View {
 +        ZStack {
-+            LinearGradient(colors: [.blue.opacity(0.55), .purple.opacity(0.45), .black],
++            LinearGradient(colors: [Color(red: 0.42, green: 0.23, blue: 0.09).opacity(0.85), Color(red: 0.13, green: 0.26, blue: 0.15).opacity(0.75), Color(red: 0.08, green: 0.06, blue: 0.04)],
 +                           startPoint: .topLeading, endPoint: .bottomTrailing)
 +                .ignoresSafeArea()
 +            VStack(spacing: 28) {
@@ -232,7 +381,7 @@ index 0000000..1bad068
 +                    ForEach(0..<6, id: \.self) { i in
 +                        Circle()
 +                            .strokeBorder(.white, lineWidth: 1.5)
-+                            .background(Circle().fill(i < entry.count ? .white : .clear))
++                            .background(Circle().fill(i < entry.count ? Color(red: 0.96, green: 0.74, blue: 0.43) : .clear))
 +                            .frame(width: 13, height: 13)
 +                    }
 +                }
@@ -516,6 +665,37 @@ index 2ae5e60..b193a58 100644
      }
  
      var body: some Scene {
+diff --git a/ios-app/Theme.swift b/ios-app/Theme.swift
+index 914b7c8..8c4d2e2 100644
+--- a/ios-app/Theme.swift
++++ b/ios-app/Theme.swift
+@@ -4,7 +4,7 @@ import SwiftUI
+ /// one colour with a job each, and the cards, buttons and headers every screen
+ /// is composed from.
+ ///
+-/// Both colours are the user's, picked in Settings (`AppColor`), blue until
++/// Both colours are the user's, picked in Settings (`AppColor`), bear brown until
+ /// then. The secondary one tints the surfaces, which stay so dark they read as
+ /// night whatever it is; the page behind them is always near-black. The main
+ /// one's shades are kept apart by what they do: `shade` for the logo art,
+@@ -17,7 +17,7 @@ import SwiftUI
+ enum Theme {
+     // MARK: Ramp
+ 
+-    /// The page behind everything: a navy so deep it reads as black until a
++    /// The page behind everything: a forest-brown so deep it reads as black until a
+     /// card sits on it. The one surface that never changes.
+     static let page = RGBColor.page.color
+ 
+@@ -54,7 +54,7 @@ enum Theme {
+     /// label icon. At least 4.5:1 on every surface above.
+     static var accent: Color { palette.accent.color }
+     /// Done, connected, granted.
+-    static let positive = Color(red: 76 / 255, green: 195 / 255, blue: 138 / 255)
++    static let positive = Color(red: 110 / 255, green: 190 / 255, blue: 110 / 255)
+     /// Something needs the user, or will soon.
+     static let warning = Color(red: 229 / 255, green: 161 / 255, blue: 64 / 255)
+     /// Failed, missing, can't be undone.
 diff --git a/project.yml b/project.yml
 index b9aafab..0aab623 100644
 --- a/project.yml
